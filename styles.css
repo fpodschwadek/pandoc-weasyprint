@@ -1,13 +1,224 @@
+/*
+ * Default stylesheet for pandoc + WeasyPrint (A4).
+ *
+ * Usage: pandoc input.md --pdf-engine=weasyprint --css=styles.css -o output.pdf
+ * Arial resolves to Liberation Sans in the image (metric-compatible).
+ * WeasyPrint's CSS support: https://doc.courtbouillon.org/weasyprint/stable/
+ */
+
+/* Page setup: page number at the bottom centre of every page. */
 @page {
     size: A4;
     margin: 2.54cm 1.9cm;
+
+    @bottom-center {
+        content: counter(page) " / " counter(pages);
+        font-family: Arial, sans-serif;
+        font-size: 9pt;
+        color: #666;
+    }
 }
 
+/* Base text. Set on body so lists, tables etc. match paragraphs. */
 body {
     font-family: Arial, sans-serif;
+    font-size: 12pt;
+    line-height: 1.35;
+    color: #222;
+    /* Hyphenation needs a document language, e.g. `lang: en` in the YAML
+       metadata or `-M lang=en`. Without one, no hyphenation happens. */
+    hyphens: auto;
 }
 
 p {
-    font-size: 12pt;
-    line-height: 1.35;
+    margin: 0 0 0.75em;
+    /* Avoid single lines stranded at the top or bottom of a page. */
+    orphans: 3;
+    widows: 3;
+}
+
+/* Title block (pandoc --standalone with title/author/date metadata). */
+#title-block-header {
+    margin-bottom: 2em;
+}
+
+#title-block-header .title {
+    font-size: 24pt;
+    margin: 0 0 0.3em;
+}
+
+#title-block-header .subtitle {
+    font-size: 14pt;
+    font-weight: normal;
+    margin: 0 0 0.6em;
+}
+
+#title-block-header .author,
+#title-block-header .date {
+    margin: 0;
+    color: #555;
+}
+
+/* Headings: sizes relative to the 12pt base, kept with the following text. */
+h1, h2, h3, h4, h5, h6 {
+    line-height: 1.2;
+    margin: 1.4em 0 0.5em;
+    break-after: avoid;
+}
+
+h1 { font-size: 20pt; }
+h2 { font-size: 16pt; }
+h3 { font-size: 13pt; }
+h4, h5, h6 { font-size: 12pt; }
+h5, h6 { font-style: italic; }
+
+/* Links: in print, show the URL after external links. */
+a {
+    color: #1a4f8b;
+    text-decoration: none;
+}
+
+a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.85em;
+    color: #555;
+    word-break: break-all;
+}
+
+/* Autolinks (<https://...>) already show their URL as the link text. */
+a.uri::after {
+    content: none;
+}
+
+/* Lists. */
+ul, ol {
+    margin: 0 0 0.75em;
+    padding-left: 1.5em;
+}
+
+li > p {
+    margin-bottom: 0.3em;
+}
+
+dt {
+    font-weight: bold;
+}
+
+dd {
+    margin: 0 0 0.5em 1.5em;
+}
+
+/* Quotes. */
+blockquote {
+    margin: 0 0 0.75em;
+    padding: 0.1em 0 0.1em 1em;
+    border-left: 3px solid #ccc;
+    color: #444;
+}
+
+/* Code. Pandoc adds the syntax highlighting colours itself. */
+code {
+    font-family: "Liberation Mono", "DejaVu Sans Mono", monospace;
+    font-size: 0.9em;
+    /* Never hyphenate code: an inserted hyphen changes its meaning. */
+    hyphens: manual;
+}
+
+pre {
+    margin: 0 0 0.75em;
+    padding: 0.6em 0.8em;
+    background: #f5f5f5;
+    border: 1px solid #e0e0e0;
+    border-radius: 3px;
+    line-height: 1.3;
+    /* Wrap long lines instead of cutting them off at the page edge. */
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+}
+
+/* Tables. Header rows repeat when a table spans several pages. */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0 0 1em;
+    font-size: 0.95em;
+}
+
+thead {
+    display: table-header-group;
+}
+
+tr {
+    break-inside: avoid;
+}
+
+th, td {
+    padding: 0.35em 0.6em;
+    border-bottom: 1px solid #ddd;
+    vertical-align: top;
+}
+
+th {
+    border-bottom: 2px solid #999;
+    text-align: left;
+}
+
+caption {
+    caption-side: bottom;
+    padding-top: 0.4em;
+    font-size: 0.9em;
+    color: #555;
+}
+
+/* Images and figures: never wider than the text, kept on one page. */
+img {
+    max-width: 100%;
+    height: auto;
+}
+
+figure {
+    margin: 0 0 1em;
+    text-align: center;
+    break-inside: avoid;
+}
+
+figcaption {
+    margin-top: 0.4em;
+    font-size: 0.9em;
+    color: #555;
+}
+
+hr {
+    border: none;
+    border-top: 1px solid #ccc;
+    margin: 1.5em 0;
+}
+
+/* Table of contents (pandoc --toc). */
+#TOC {
+    margin-bottom: 2em;
+}
+
+#TOC ul {
+    list-style: none;
+    padding-left: 1.2em;
+}
+
+#TOC > ul {
+    padding-left: 0;
+}
+
+/* Footnotes, which pandoc collects at the end of the document. */
+.footnotes {
+    font-size: 0.85em;
+}
+
+.footnotes hr {
+    margin: 2em 0 1em;
+    width: 30%;
+}
+
+/* Keep footnote markers from stretching the line height. */
+sup {
+    line-height: 0;
 }

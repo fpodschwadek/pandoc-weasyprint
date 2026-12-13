@@ -29,6 +29,11 @@ First versioned release. Images are tagged with the project version
 - Replace the `rex_pcre` Lua module (`lrexlib-pcre`, built on the unmaintained
   PCRE1 library) with `rex_pcre2` (`lrexlib-pcre2`). Lua filters must now use
   `require "rex_pcre2"`. Images published before 1.0.0 never included `rex_pcre`.
+- Extend the default stylesheet `styles.css`: page numbers, title block,
+  headings, links (with the URL printed after external links), lists, block
+  quotes, code blocks, tables (with header rows repeated across pages),
+  figures, table of contents and footnotes. Page size, margins, font and base
+  text size are unchanged.
 - Remove the compiler toolchain (`gcc`, `libc-dev`, `lua5.4-dev`, `pcre2-dev`,
   `luarocks`) from the final image after building `lrexlib-pcre2`, reducing the
   image size by roughly 280 MB. Compiled Lua modules can no longer be installed
