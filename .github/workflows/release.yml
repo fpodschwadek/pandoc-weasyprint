@@ -1,0 +1,119 @@
+# Builds the image and pushes it to Docker Hub when a GitHub release is published.
+#
+# Releases are created manually in GitHub. The release tag is the project version
+# from CHANGELOG.md, without a leading `v` (e.g. `1.2.3` or `1.3.0-rc.1`).
+#
+# Required repository settings (Settings > Secrets and variables > Actions):
+#   - Variable `DOCKERHUB_USERNAME`: the Docker Hub account that owns the image.
+#   - Secret `DOCKERHUB_TOKEN`: a Docker Hub personal access token with
+#     "Read & Write" scope (not the account password), so access can be limited
+#     and revoked independently.
+#
+# Third-party actions are pinned to full commit SHAs (with the version as a
+# comment) so a moved or compromised tag cannot change what runs here.
+name: Release image
+
+on:
+  release:
+    types: [published]
+
+# Two releases published in quick succession must not push concurrently;
+# otherwise an older build could finish last and overwrite `latest`.
+concurrency:
+  group: release-image
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: docker.io/fpod/pandoc-weasyprint
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Fail early on a malformed tag instead of pushing an odd image tag. The tag
+      # is passed through an environment variable, never interpolated into the
+      # script, so a crafted tag name cannot inject shell commands.
+      - name: Validate release tag and changelog
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error::Release tag '$TAG' is not a Semantic Version without a leading 'v' (e.g. 1.2.3 or 1.3.0-rc.1)."
+            exit 1
+          fi
+          if ! grep -Fq "## [$TAG]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## [$TAG]' section."
+            exit 1
+          fi
+
+      # The pandoc version is pinned in the Dockerfile; read it so it can be
+      # recorded in the image's base image label.
+      - name: Read pandoc version from Dockerfile
+        id: pandoc
+        run: |
+          version="$(sed -n 's/^ARG PANDOC_VERSION=//p' Dockerfile)"
+          if [ -z "$version" ]; then
+            echo "::error::Could not find 'ARG PANDOC_VERSION=' in the Dockerfile."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # Generates the image tags plus OCI labels and annotations
+      # (org.opencontainers.image.version, .created, .revision, .source, .url, ...).
+      # Tags: the exact version, plus `latest` for regular releases. metadata-action
+      # leaves `latest` off pre-releases (e.g. 1.3.0-rc.1) automatically.
+      - name: Generate image metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        env:
+          # Also write annotations to the image index, which is what registries
+          # show for an image that carries attestations.
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
+        with:
+          images: ${{ env.IMAGE }}
+          flavor: |
+            latest=auto
+          tags: |
+            type=semver,pattern={{version}},value=${{ github.event.release.tag_name }}
+          labels: |
+            org.opencontainers.image.title=pandoc-weasyprint
+            org.opencontainers.image.description=Pandoc with WeasyPrint for converting Markdown to PDF styled with CSS
+            org.opencontainers.image.base.name=docker.io/pandoc/latex:${{ steps.pandoc.outputs.version }}-alpine
+          annotations: |
+            org.opencontainers.image.title=pandoc-weasyprint
+            org.opencontainers.image.description=Pandoc with WeasyPrint for converting Markdown to PDF styled with CSS
+            org.opencontainers.image.base.name=docker.io/pandoc/latex:${{ steps.pandoc.outputs.version }}-alpine
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # amd64 only: the pandoc/latex Alpine base image is not published for other
+      # platforms. Releases are built from scratch (no cache, fresh base image) so
+      # each one picks up current Alpine package fixes. The Dockerfile's smoke
+      # tests fail the build, and nothing is pushed, if the image is broken.
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          pull: true
+          no-cache: true
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          # Supply-chain attestations, shown by `docker buildx imagetools inspect`.
+          provenance: mode=max
+          sbom: true

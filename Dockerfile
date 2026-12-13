@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1
 # Dockerfile for pandoc container weasyprint.
-# Image tags follow the project version in CHANGELOG.md (Semantic Versioning),
-# not the pandoc version. Replace 1.0.0 below with the version being released.
+# Releases are built and pushed by .github/workflows/release.yml when a GitHub
+# release is published; that workflow also adds the OCI labels. The commands below
+# are for local builds. Image tags follow the project version in CHANGELOG.md
+# (Semantic Versioning), not the pandoc version. Replace 1.0.0 as needed.
 # PROGRESS_NO_TRUNC=1 docker build -f Dockerfile -t fpod/pandoc-weasyprint:1.0.0 -t fpod/pandoc-weasyprint:latest --progress plain --no-cache .
 # or (if you don't expect any errors during build):
 # docker build -f Dockerfile -t fpod/pandoc-weasyprint:1.0.0 -t fpod/pandoc-weasyprint:latest --no-cache .

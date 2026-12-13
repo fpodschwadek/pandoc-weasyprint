@@ -18,6 +18,9 @@ First versioned release. Images are tagged with the project version
   Lua module are not usable in the finished image, or if Arial does not resolve
   to Liberation Sans.
 - `PANDOC_VERSION` build argument to build against a specific pandoc release.
+- GitHub Actions workflow that builds the image and pushes it to Docker Hub when
+  a GitHub release is published, tagged with the release version and `latest`,
+  with generated OCI labels and annotations, provenance and SBOM attestations.
 
 ### Changed
 
