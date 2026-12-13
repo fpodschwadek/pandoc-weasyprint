@@ -21,11 +21,11 @@ ENV XDG_CACHE_HOME=/tmp/.cache
 # `set -eux` makes the build fail as soon as any step fails (e.g. a font download
 # or the Lua module compilation) instead of silently producing an incomplete image.
 RUN set -eux; \
-    # Runtime packages. `pcre` is the shared library rex_pcre links against.
+    # Runtime packages. `pcre2` is the shared library rex_pcre2 links against.
     apk add --no-cache \
         fontconfig \
         freetype \
-        pcre \
+        pcre2 \
         ttf-dejavu \
         ttf-droid \
         ttf-freefont \
@@ -33,20 +33,20 @@ RUN set -eux; \
         weasyprint \
     ; \
     # Build-only packages, removed again at the end of this step: the Microsoft
-    # fonts installer and the toolchain needed to compile lrexlib-pcre.
+    # fonts installer and the toolchain needed to compile lrexlib-pcre2.
     apk add --no-cache --virtual .build-deps \
         gcc \
         libc-dev \
         lua5.4-dev \
         luarocks \
         msttcorefonts-installer \
-        pcre-dev \
+        pcre2-dev \
     ; \
     # Download and install the Microsoft core fonts (exits non-zero on failure).
     update-ms-fonts; \
-    # Install the PCRE regex module for Lua (`require "rex_pcre"`), for use in
+    # Install the PCRE2 regex module for Lua (`require "rex_pcre2"`), for use in
     # pandoc Lua filters. pandoc links the system Lua 5.4, so it must be built for 5.4.
-    luarocks-5.4 install lrexlib-pcre; \
+    luarocks-5.4 install lrexlib-pcre2; \
     # Clean up when done.
     rm -rf /tmp/* /root/.cache; \
     apk del .build-deps; \
@@ -54,5 +54,5 @@ RUN set -eux; \
     fc-cache -f; \
     # Smoke tests: fail the build if the finished image cannot do its job.
     weasyprint --version; \
-    pandoc lua -e 'require "rex_pcre"'; \
+    pandoc lua -e 'require "rex_pcre2"'; \
     fc-list : family | grep -q 'Arial'

@@ -14,7 +14,7 @@ First versioned release. Images are tagged with the project version
 
 ### Added
 
-- Build-time smoke tests: the build now fails if WeasyPrint, the `rex_pcre` Lua
+- Build-time smoke tests: the build now fails if WeasyPrint, the `rex_pcre2` Lua
   module or the Microsoft core fonts are not usable in the finished image.
 - `PANDOC_VERSION` build argument to build against a specific pandoc release.
 
@@ -22,8 +22,11 @@ First versioned release. Images are tagged with the project version
 
 - Pin the base image to `pandoc/latex:3.14.0-alpine` instead of the floating
   `pandoc/latex:3` tag.
-- Remove the compiler toolchain (`gcc`, `libc-dev`, `lua5.4-dev`, `pcre-dev`,
-  `luarocks`) from the final image after building `lrexlib-pcre`, reducing the
+- Replace the `rex_pcre` Lua module (`lrexlib-pcre`, built on the unmaintained
+  PCRE1 library) with `rex_pcre2` (`lrexlib-pcre2`). Lua filters must now use
+  `require "rex_pcre2"`. Images published before 1.0.0 never included `rex_pcre`.
+- Remove the compiler toolchain (`gcc`, `libc-dev`, `lua5.4-dev`, `pcre2-dev`,
+  `luarocks`) from the final image after building `lrexlib-pcre2`, reducing the
   image size by roughly 280 MB. Compiled Lua modules can no longer be installed
   with `luarocks` inside the running container.
 
