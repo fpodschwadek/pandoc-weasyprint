@@ -3,9 +3,15 @@
 # Releases are created manually in GitHub. The release tag is the project version
 # from CHANGELOG.md, without a leading `v` (e.g. `1.2.3` or `1.3.0-rc.1`).
 #
-# Required repository settings (Settings > Secrets and variables > Actions):
-#   - Variable `DOCKERHUB_USERNAME`: the Docker Hub account that owns the image.
-#   - Secret `DOCKERHUB_TOKEN`: a Docker Hub personal access token with
+# An existing release can be rebuilt manually: Actions > Release image >
+# Run workflow, keep "Use workflow from" on `main` and enter the release tag.
+# The workflow logic then comes from `main`, while the image is built from the
+# source at the release tag. Use this to retry a failed release run or to pick up
+# base image and Alpine package fixes without creating a new version.
+#
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   - `DOCKERHUB_USERNAME`: the Docker Hub account that owns the image.
+#   - `DOCKERHUB_TOKEN`: a Docker Hub personal access token with
 #     "Read & Write" scope (not the account password), so access can be limited
 #     and revoked independently.
 #
@@ -16,9 +22,15 @@ name: Release image
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of an existing release to (re)build, e.g. 1.0.0
+        required: true
+        type: string
 
-# Two releases published in quick succession must not push concurrently;
-# otherwise an older build could finish last and overwrite `latest`.
+# Two runs (releases or manual rebuilds) must not push concurrently; otherwise
+# an older build could finish last and overwrite `latest`.
 concurrency:
   group: release-image
   cancel-in-progress: false
@@ -28,25 +40,44 @@ permissions:
 
 env:
   IMAGE: docker.io/fpod/pandoc-weasyprint
+  # The release tag: from the release event, or entered for a manual run.
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
 
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out the release tag
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # Fail early on a malformed tag instead of pushing an odd image tag. The tag
-      # is passed through an environment variable, never interpolated into the
-      # script, so a crafted tag name cannot inject shell commands.
-      - name: Validate release tag and changelog
+      # Fail early on a malformed tag instead of pushing an odd image tag, and only
+      # build tags that belong to a published release, so a manual run cannot
+      # build arbitrary tags. The tag is read from the environment, never
+      # interpolated into the script, so a crafted tag cannot inject commands.
+      - name: Validate release tag
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if ! printf '%s' "$TAG" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'; then
             echo "::error::Release tag '$TAG' is not a Semantic Version without a leading 'v' (e.g. 1.2.3 or 1.3.0-rc.1)."
             exit 1
           fi
+          if ! is_draft="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"; then
+            echo "::error::There is no GitHub release for tag '$TAG'."
+            exit 1
+          fi
+          if [ "$is_draft" = "true" ]; then
+            echo "::error::The release for tag '$TAG' is still a draft."
+            exit 1
+          fi
+
+      # Always build the source at the release tag, also for manual runs started
+      # from `main`.
+      - name: Check out the release tag
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      - name: Check changelog
+        run: |
           if ! grep -Fq "## [$TAG]" CHANGELOG.md; then
             echo "::error::CHANGELOG.md has no '## [$TAG]' section."
             exit 1
@@ -68,6 +99,9 @@ jobs:
       # (org.opencontainers.image.version, .created, .revision, .source, .url, ...).
       # Tags: the exact version, plus `latest` for regular releases. metadata-action
       # leaves `latest` off pre-releases (e.g. 1.3.0-rc.1) automatically.
+      # `revision` is set explicitly to the checked-out release commit: on a manual
+      # run, metadata-action would otherwise record the `main` commit the run
+      # was started from.
       - name: Generate image metadata
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
@@ -80,15 +114,17 @@ jobs:
           flavor: |
             latest=auto
           tags: |
-            type=semver,pattern={{version}},value=${{ github.event.release.tag_name }}
+            type=semver,pattern={{version}},value=${{ env.TAG }}
           labels: |
             org.opencontainers.image.title=pandoc-weasyprint
             org.opencontainers.image.description=Pandoc with WeasyPrint for converting Markdown to PDF styled with CSS
             org.opencontainers.image.base.name=docker.io/pandoc/latex:${{ steps.pandoc.outputs.version }}-alpine
+            org.opencontainers.image.revision=${{ steps.checkout.outputs.commit }}
           annotations: |
             org.opencontainers.image.title=pandoc-weasyprint
             org.opencontainers.image.description=Pandoc with WeasyPrint for converting Markdown to PDF styled with CSS
             org.opencontainers.image.base.name=docker.io/pandoc/latex:${{ steps.pandoc.outputs.version }}-alpine
+            org.opencontainers.image.revision=${{ steps.checkout.outputs.commit }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
