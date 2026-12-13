@@ -8,15 +8,31 @@ This thing is in no way perfect, but it allows me to make decently laid-out PDFs
 
 ## Usage
 
-Mount the directory containing your Markdown file (and, optionally, a CSS file) to `/data` in the container. Everything after the image name is passed to `pandoc` as arguments. For example, from your working folder you could run:
+Mount the directory containing your Markdown file to `/data` in the container. Everything after the image name is passed to `pandoc` as arguments. For example, from your working folder you could run:
 
 ```bash
-docker run --rm -v "$(pwd)":/data --user "$(id -u):$(id -g)" fpod/pandoc-weasyprint:1.0.0 talk.md --pdf-engine=weasyprint --css=styles.css -o talk.pdf
+docker run --rm -v "$(pwd)":/data --user "$(id -u):$(id -g)" fpod/pandoc-weasyprint:1.0.0 talk.md --pdf-engine=weasyprint --css=/opt/pandoc-weasyprint/styles.css -o talk.pdf
 ```
 
-Replace `talk.md`, `styles.css` and `talk.pdf` with your own filenames. The `--user` option makes sure the output file belongs to you rather than to `root`.
+Replace `talk.md` and `talk.pdf` with your own filenames. The `--user` option makes sure the output file belongs to you rather than to `root`.
 
-The [`styles.css`](https://github.com/fpodschwadek/pandoc-weasyprint/blob/main/styles.css) in this repository is a simple A4 stylesheet you can use as a starting point. See the [WeasyPrint documentation](https://doc.courtbouillon.org/weasyprint/stable/) for the CSS features it supports, such as `@page` rules for page size, margins and page numbers.
+### Stylesheets
+
+The image comes with a default A4 stylesheet at `/opt/pandoc-weasyprint/styles.css`, as used in the example above. Its source is [`styles.css`](https://github.com/fpodschwadek/pandoc-weasyprint/blob/main/styles.css) in this repository and can be used as starting point for your own stylesheet. See the [WeasyPrint documentation](https://doc.courtbouillon.org/weasyprint/stable/) for the CSS features it supports, such as `@page` rules for page size, margins and page numbers.
+
+To use your own stylesheet instead, put it next to your Markdown file and pass its name:
+
+```bash
+docker run --rm -v "$(pwd)":/data --user "$(id -u):$(id -g)" fpod/pandoc-weasyprint:1.0.0 talk.md --pdf-engine=weasyprint --css=my-styles.css -o talk.pdf
+```
+
+Alternatively, mount your stylesheet over the default one. This replaces the built-in stylesheet without changing the command, e.g. in scripts or shell aliases that always use `--css=/opt/pandoc-weasyprint/styles.css`:
+
+```bash
+docker run --rm -v "$(pwd)":/data -v "$(pwd)/my-styles.css":/opt/pandoc-weasyprint/styles.css:ro --user "$(id -u):$(id -g)" fpod/pandoc-weasyprint:1.0.0 talk.md --pdf-engine=weasyprint --css=/opt/pandoc-weasyprint/styles.css -o talk.pdf
+```
+
+Use an absolute path on the host side of the second `-v` option (here via `$(pwd)`), since Docker treats a plain file name as a volume name. Also make sure the file exists: if it doesn't, Docker creates an empty directory in its place and pandoc fails to read the stylesheet.
 
 ### Other output formats
 

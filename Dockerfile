@@ -59,3 +59,10 @@ RUN set -eux; \
     pandoc lua -e 'require "rex_pcre2"'; \
     # Arial must resolve to Liberation Sans (see the font note above).
     fc-match Arial | grep -q 'Liberation Sans'
+
+# Default stylesheet, used with --css=/opt/pandoc-weasyprint/styles.css. Users can
+# replace it by bind-mounting their own file over this path (see the README).
+# Copied after the RUN step so that stylesheet changes don't rebuild the packages.
+# `a+rX` makes the file readable and its directory traversable for any --user;
+# a numeric mode such as 0644 would also apply to the new directory and lock it.
+COPY --chmod=a+rX styles.css /opt/pandoc-weasyprint/styles.css
