@@ -1,0 +1,36 @@
+# Pandoc/Weasyprint Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-13
+
+First versioned release. Images are tagged with the project version
+(`fpod/pandoc-weasyprint:1.0.0`). Based on pandoc 3.14.0.
+
+### Added
+
+- Build-time smoke tests: the build now fails if WeasyPrint, the `rex_pcre` Lua
+  module or the Microsoft core fonts are not usable in the finished image.
+- `PANDOC_VERSION` build argument to build against a specific pandoc release.
+
+### Changed
+
+- Pin the base image to `pandoc/latex:3.14.0-alpine` instead of the floating
+  `pandoc/latex:3` tag.
+- Remove the compiler toolchain (`gcc`, `libc-dev`, `lua5.4-dev`, `pcre-dev`,
+  `luarocks`) from the final image after building `lrexlib-pcre`, reducing the
+  image size by roughly 280 MB. Compiled Lua modules can no longer be installed
+  with `luarocks` inside the running container.
+
+### Fixed
+
+- Failing build steps (e.g. a failed font download) no longer go unnoticed and
+  produce an incomplete image.
+- Fontconfig no longer prints "No writable cache directories" errors when the
+  container runs as a non-root user (`--user $(id -u):$(id -g)`).
+
