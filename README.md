@@ -1,16 +1,64 @@
-# Pandoc/Weasyprint
+# Pandoc/WeasyPrint
 
-This is a utility container image based on the [pandoc/latex image](https://hub.docker.com/r/pandoc/latex) with the [alpine wasyprint package](https://pkgs.alpinelinux.org/package/edge/community/x86/weasyprint) and some additional fonts installed (DejaVu, Droid, FreeFont and Liberation). The Liberation fonts are metric-compatible with Arial, Times New Roman and Courier New and are used automatically wherever a document or stylesheet asks for those fonts.
+This is a utility container image based on the [pandoc/latex image](https://hub.docker.com/r/pandoc/latex) with the [Alpine WeasyPrint package](https://pkgs.alpinelinux.org/package/v3.24/community/x86_64/weasyprint) and some additional fonts installed (DejaVu, Droid, FreeFont and Liberation). The Liberation fonts are compatible with Arial, Times New Roman and Courier New. They are used automatically wherever a document or stylesheet asks for those fonts.
 
-What I wanted was the option to use CSS to quickly format the PDF output -- of course that's probably possible with LaTex (probably much better and more fine-grained) but so far I lacked the time to get into that, while I work with CSS for almost twenty years by now.
+What I wanted was the option to use CSS to quickly format the PDF output. Of course that's possible with LaTeX too (probably much better and more fine-grained), but so far I have lacked the time to get into that, while I have been working with CSS for almost twenty years by now.
 
-This thing is in no way perfect, but it allows me to make decently layouted PDFs form last minute presentation scripts I originally wrote in Markdown. Maybe can be useful for you too.
+This thing is in no way perfect, but it allows me to make decently laid-out PDFs from last-minute presentation scripts I originally wrote in Markdown. Maybe it can be useful for you too.
 
-To use this container, you can mount a directory containing your markdown file and a CSS file to the container. For example, from your working folder containing these files you could run the following command:
+## Usage
+
+Mount the directory containing your Markdown file (and, optionally, a CSS file) to `/data` in the container. Everything after the image name is passed to `pandoc` as arguments. For example, from your working folder you could run:
 
 ```bash
-docker run --rm -v ./:/data --user $(id -u):$(id -g) fpod/pandoc-weasyprint README.md --pdf-engine=weasyprint --css=/data/styles.css -o talk.pdf
+docker run --rm -v "$(pwd)":/data --user "$(id -u):$(id -g)" fpod/pandoc-weasyprint:1.0.0 talk.md --pdf-engine=weasyprint --css=styles.css -o talk.pdf
 ```
 
-Note that you need to replace `README.md`, `styles.css` and `talk.pdf` with your own filenames.
+Replace `talk.md`, `styles.css` and `talk.pdf` with your own filenames. The `--user` option makes sure the output file belongs to you rather than to `root`.
 
+The [`styles.css`](https://github.com/fpodschwadek/pandoc-weasyprint/blob/main/styles.css) in this repository is a simple A4 stylesheet you can use as a starting point. See the [WeasyPrint documentation](https://doc.courtbouillon.org/weasyprint/stable/) for the CSS features it supports, such as `@page` rules for page size, margins and page numbers.
+
+### Other output formats
+
+The image contains a complete pandoc, so it converts to any format pandoc supports, not just PDF:
+
+```bash
+docker run --rm -v "$(pwd)":/data --user "$(id -u):$(id -g)" fpod/pandoc-weasyprint:1.0.0 talk.md -o talk.docx
+docker run --rm -v "$(pwd)":/data --user "$(id -u):$(id -g)" fpod/pandoc-weasyprint:1.0.0 talk.md --standalone -o talk.html
+```
+
+Since the image is based on pandoc/latex, you can also create PDFs via LaTeX instead of WeasyPrint, e.g. with `--pdf-engine=xelatex`.
+
+### Lua filters with regular expressions
+
+Pandoc [Lua filters](https://pandoc.org/lua-filters.html) only come with limited pattern matching. This image additionally includes the [lrexlib](https://github.com/rrthomas/lrexlib) PCRE2 module, so filters can use Perl-compatible regular expressions:
+
+```lua
+-- fix-name.lua: correct a common misspelling throughout the document
+local rex = require "rex_pcre2"
+
+function Str(el)
+  el.text = rex.gsub(el.text, "^[Ww]easy[Pp]rint$", "WeasyPrint")
+  return el
+end
+```
+
+```bash
+docker run --rm -v "$(pwd)":/data --user "$(id -u):$(id -g)" fpod/pandoc-weasyprint:1.0.0 talk.md --lua-filter=fix-name.lua --pdf-engine=weasyprint -o talk.pdf
+```
+
+## Versions
+
+Image tags follow the project's own version ([Semantic Versioning](https://semver.org/)). See [CHANGELOG.md](https://github.com/fpodschwadek/pandoc-weasyprint/blob/main/CHANGELOG.md) for the changes. Images published before 1.0.0 are unversioned.
+
+## Building
+
+```bash
+docker build -t fpod/pandoc-weasyprint:1.0.0 .
+```
+
+The pandoc release is pinned in the `Dockerfile`. To build against another one, pass `--build-arg PANDOC_VERSION=<x.y.z>`; a matching `pandoc/latex:<x.y.z>-alpine` image must exist.
+
+## Licence
+
+GNU General Public License v2.0, see [LICENCE.txt](https://github.com/fpodschwadek/pandoc-weasyprint/blob/main/LICENCE.txt).
