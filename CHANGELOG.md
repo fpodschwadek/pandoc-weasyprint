@@ -14,8 +14,9 @@ First versioned release. Images are tagged with the project version
 
 ### Added
 
-- Build-time smoke tests: the build now fails if WeasyPrint, the `rex_pcre2` Lua
-  module or the Microsoft core fonts are not usable in the finished image.
+- Build-time smoke tests: the build now fails if WeasyPrint or the `rex_pcre2`
+  Lua module are not usable in the finished image, or if Arial does not resolve
+  to Liberation Sans.
 - `PANDOC_VERSION` build argument to build against a specific pandoc release.
 
 ### Changed
@@ -29,6 +30,14 @@ First versioned release. Images are tagged with the project version
   `luarocks`) from the final image after building `lrexlib-pcre2`, reducing the
   image size by roughly 280 MB. Compiled Lua modules can no longer be installed
   with `luarocks` inside the running container.
+
+### Removed
+
+- Microsoft core fonts (`msttcorefonts-installer`). They were downloaded from
+  SourceForge at build time, which was unreliable, and their licence does not
+  clearly allow redistributing them in an image. The already installed
+  Liberation fonts are metric-compatible with Arial, Times New Roman and
+  Courier New, and fontconfig substitutes them automatically.
 
 ### Fixed
 
